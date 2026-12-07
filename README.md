@@ -5,7 +5,7 @@ of men's professional tennis: ~198,000 tour-level matches from 1968 to 2025 and 
 **medallion architecture** (Bronze → Silver → Gold), validated, historised as an **SCD Type 2** dimension,
 rated with an **Elo** model, orchestrated as a weekly **Lakeflow Job** and presented in an **AI/BI dashboard**.
 
-**Stack:** Databricks · PySpark · Spark SQL · Delta Lake (MERGE, SCD2, time travel, liquid clustering) · Auto Loader ·
+**Stack:** Databricks · PySpark · Spark SQL · Delta Lake · Auto Loader ·
 Unity Catalog (volumes, schemas, lineage) · Lakeflow Jobs · Databricks Asset Bundles · pytest · GitHub Actions ·
 AI/BI Dashboards · Genie
 
