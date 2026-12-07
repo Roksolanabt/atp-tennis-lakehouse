@@ -42,50 +42,6 @@ flowchart LR
 | Gold | `workspace.atp_gold` | `player_career_summary`, `player_surface_performance`, `serve_return_by_season`, `head_to_head`, `upsets`, `grand_slam_finals`, `elo_match_history`, `elo_player_ratings`, `elo_vs_ranking_accuracy` |
 | Ops | `workspace.atp_ops` | `dq_results`, `recon_results` (history of every run), `checkpoints` volume for Auto Loader |
 
-## Engineering highlights
-
-- **Incremental ingestion:** Auto Loader with an `availableNow` trigger reads only new season files; `allowOverwrites`
-  re-reads the current-season file when it is republished. Player profiles arrive in Windows-1252, not UTF-8,
-  so each source declares its encoding. Bronze is append-only; a `full_refresh` switch rebuilds it.
-- **ANSI-safe parsing:** Databricks serverless runs with ANSI SQL on, where a bad cast fails the whole query.
-  All conversions from raw text use `try_cast` / `try_to_timestamp`; all ratios use `NULLIF` denominators.
-- **Latest version wins:** silver de-duplicates by a hashed match key with a window function, so corrected or
-  re-delivered data replaces older versions instead of duplicating them.
-- **Reshaping:** each match is unpivoted into two player-perspective rows with serve stats and return stats
-  (derived from the opponent's serve), which makes per-player analytics simple `GROUP BY`s.
-- **SCD Type 2:** `dim_player_scd2` keeps the history of each player's country, hand and height with
-  `valid_from` / `valid_to` / `is_current`, maintained by one atomic, idempotent Delta `MERGE`; includes a
-  point-in-time join and time travel (`VERSION AS OF`).
-- **Elo model:** sequential rating logic in a tested Python module, applied over ~196k matches in date and round order.
-  A unit test on uneven matches caught a sign error in the loser's update that had made Elo worse than a coin flip
-  for newcomers; after the fix Elo beats the official ranking.
-- **Data quality:** unusable rows (e.g. winner and loser with the same id) go to a quarantine table with the reason;
-  13 rules (uniqueness, referential integrity, plausible values, internal consistency of serve stats) run on every
-  load — critical failures stop the job, warnings are logged with counts (on the full history: 1,104 matches without
-  a surface, 125 implausible durations, 489 duplicate match numbers within a tournament).
-- **Reconciliation:** 8 checks that row counts and totals match between layers (e.g. the unpivot produced exactly
-  two rows per match, every match has one winner, career wins = matches played).
-- **Orchestration as code:** 7-task Lakeflow Job with parallel branches in [databricks.yml](databricks.yml).
-- **Testing & CI:** 13 pytest unit tests (run with ANSI mode, like Databricks) and lint in GitHub Actions on every push.
-
-## Key findings
-
-- **Elo beats the ranking:** over 2000–2025 (75,621 matches where both players were ranked), the higher-Elo player
-  won 66.5% of the time vs 65.5% for the higher-ranked player.
-- **Highest peak Elo of the Open Era:** Björn Borg (2587), Novak Djokovic (2572), John McEnroe (2557),
-  Roger Federer (2547), Ivan Lendl (2517).
-- **Data quality caught a source error:** in the 1984 Rotterdam final both Ivan Lendl and Jimmy Connors are stored
-  under Lendl's player id. The row is quarantined (`atp_silver.matches_quarantine`) instead of stopping the pipeline
-  or silently corrupting Lendl's and Connors' statistics.
-
-> Add more after running on Databricks, for example:
-> - Upsets are most frequent in round ... on ... courts (X%).
-> - The average age of Grand Slam champions rose from X (2000–2004) to Y (2021–2025).
-
-## Screenshots
-
-> Add to `docs/`: dashboard, job run graph, Catalog lineage of a gold table, `dq_results`, an SCD2 player history.
-
 ## How to run
 
 1. Create a free account: [Databricks Free Edition](https://docs.databricks.com/aws/en/getting-started/free-edition).
